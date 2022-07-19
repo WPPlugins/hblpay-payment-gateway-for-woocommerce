@@ -1,13 +1,12 @@
-=== HBLPAY Payment Gateway for WooCommerce ===
-Contributors: hblpay,mehakjami
-Tags:HBL,Ecommerce,Payment gateway in Pakistan,Digital payments,Card payments,Debit card,Credit card,MasterCard,Visa,China Unionpay,PayPak,Account Transafers,Konnect Branchless Banking
-Version: 1.2.7
-Requires at least: 5.6
-Tested up to: 5.9
-WC requires at least: 5.1
-WC tested up to: 6.1.1
- License: GPL v2 or later
- License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+== HBLPAY Payment Gateway for WooCommerce ==
+Tags: wordpress, payment plugin
+Requires at least: 5.8.0
+Tested up to: 6.0.1
+Stable tag: 2.0.0
+Requires PHP: 7.4.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 == Description ==
 HBLPay Payment Gateway is simple checkout platform that enables ecommerce merchants to accept online payments from its VISA, Master and Union Pay credit/debit cards customers. Besides this it also enables account based and wallet payments from HBL and Other Partner Bank accounts.
