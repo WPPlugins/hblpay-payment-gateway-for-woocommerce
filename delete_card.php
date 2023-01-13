@@ -1,4 +1,4 @@
- <?php
+<?php
   $file=dirname( dirname( dirname( dirname( __FILE__ )))) . '/wp-load.php';
   require_once( $file );
  $request_id=sanitize_text_field($_REQUEST['ID']);
@@ -18,6 +18,4 @@ if (!empty($request_id)) {
   $url = site_url().'/my-account/card-management';
   wp_redirect( $url );
   exit;
-}
-
- ?>
+}?>

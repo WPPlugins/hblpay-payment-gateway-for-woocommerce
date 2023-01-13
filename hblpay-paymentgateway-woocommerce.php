@@ -1,4 +1,3 @@
-
 <?php
 /**
  * Plugin Name: HBLPAY Payment Gateway for WooCommerce
@@ -6,12 +5,12 @@
  * Description: Collect payment from multiple payment gateway on your store.
  * Author: HBL
  * Author URI: https://hbl.com
- * Version: 2.0.0
+ * Version: 2.0.1
  * Requires at least: 5.8.0
  * Requires PHP: 7.4.0
- * Tested up to: 6.0.1
+ * Tested up to: 6.1.1
  * WC requires at least: 5.1
- * WC tested up to: 6.1.1
+ * WC tested up to:  7.2.2
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
 */
@@ -143,6 +142,8 @@ add_filter( 'auto_update_plugin', '__return_true' );
 function hblpay_response_result()
 {
 
+	try{
+
 	if(isset($_GET['data']))
 	{
 
@@ -187,13 +188,14 @@ function hblpay_response_result()
 			wp_safe_redirect( home_url() . $redirection_url, 301 );
 			exit;
 		}
-
+			error_log(print_r($paramArray,1));
 		if($paramArray['RESPONSE_CODE'] == '100' || $paramArray['RESPONSE_CODE'] == '0' || $paramArray['RESPONSE_CODE'] == '300' || $paramArray['RESPONSE_CODE'] == '00')
         {
 
             if($paramArray['ORDER_REF_NUMBER'])
             {
                 HBLPAYPGW_mark_order_completed($paramArray['ORDER_REF_NUMBER'], $paramArray['RESPONSE_MESSAGE']);
+								error_log('::::::::::::::::UPDATING ORDER STATUS TO COMPLETED/Processing::::::::::::::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
             }
 
             $redirection_url = '/checkout/order-received?cusdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
@@ -204,7 +206,7 @@ function hblpay_response_result()
 
 if($user_id != null){
 		if($save_card_or_not == '1'){
-
+					error_log('::::::::::::::::Saving Card information:::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
 					//if there is token in return url--add or update card request-----------MZ
 
 					if($paramArray['CS_RESP_TOKEN'] && $paramArray['CARD_NUM_MASKED'] != NULL ){
@@ -218,7 +220,7 @@ if($user_id != null){
 						if(is_null($add_update_card)){
 
 								HBLPAYPGW_add_token_db($user_id,$paramArray['ORDER_REF_NUMBER'],$paramArray['CS_RESP_TOKEN'],$paramArray['CARD_NUM_MASKED'],$paramArray['PAYMENT_TYPE']);
-
+								error_log('::::::::::::::::Adding NEW card:::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
 								}
 
 						//if card exits then update token (calloffunction)------------------MZ
@@ -226,7 +228,8 @@ if($user_id != null){
 						else{
 
 							  HBLPAYPGW_update_token_db($user_id,$paramArray['ORDER_REF_NUMBER'],$paramArray['CS_RESP_TOKEN'],$paramArray['CARD_NUM_MASKED']);
-					      }
+								error_log('::::::::::::::::UPDATING Card details:::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
+								}
 
 							}//END OF IF FOR NULL CHECK
 
@@ -236,6 +239,7 @@ if($user_id != null){
 		else if ($paramArray['RESPONSE_CODE'] == '481')
 		{
 			HBLPAYPGW_mark_order_hold($paramArray['ORDER_REF_NUMBER'], $paramArray['RESPONSE_MESSAGE']);
+			error_log('::::::::::::::::UPDATING ORDER STATUS TO ON HOLD::::::::::::::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
 
 			$redirection_url = '/checkout/order-received?cusdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
 		}
@@ -245,6 +249,7 @@ if($user_id != null){
 			if(isset($paramArray['ORDER_REF_NUMBER']) && $paramArray['ORDER_REF_NUMBER'] != null && $paramArray['ORDER_REF_NUMBER'] != '')
 			{
 				HBLPAYPGW_mark_order_cancelled($paramArray['ORDER_REF_NUMBER'], 'Order is Cancelled');
+				error_log('::::::::::::::::UPDATING ORDER STATUS TO CANCELLED:::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
 			}
 			$redirection_url = '/checkout/order-cancelled?cusdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
 		}
@@ -268,8 +273,11 @@ if($user_id != null){
 
 		return 'success';
 	}
-
-	return 'Error';
+}
+	catch (Exception $e)
+	{
+		error_log("::::ORDERID:::::.'.$order_id:::Web Exception Raised...".$e->getMessage().':::Error code: ' . $e->getCode().':::Error Line:' . $e->getLine());
+	}
 }
 
 //First hook that adds the menu item to my-account WooCommerce menu--------MZ
@@ -631,7 +639,7 @@ function hblpay_init_gateway_class()
 					'title'       => 'Description',
 					'type'        => 'textarea',
 					'description' => 'This controls the description which the user sees during checkout.',
-					'default'     => 'Pay through HBL payment gateway. and whatever you want',
+					'default'     => 'Pay through HBL payment gateway and do whatever you want',
 				),
 				'client_name' => array(
 					'title'       => 'Client Name',
@@ -683,6 +691,11 @@ function hblpay_init_gateway_class()
 	 public function payment_fields(){
 		$admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings;
 		//error_log("settings..".$admin_settings['enable_tokenization']);
+		if($admin_settings['enable_tokenization'] === 'no'){
+			if( $this->description ){
+			 echo wp_kses_post( wpautop( wptexturize( $this->description ) ) );
+		 }
+		}
 		 if($admin_settings['enable_tokenization'] === 'yes'){
 			 	$card_exist=HBLPAYPGW_get_card_token(get_current_user_id());
 				if(get_current_user_id() != null){
@@ -824,7 +837,8 @@ function hblpay_init_gateway_class()
 
 		public function process_payment($order_id)
 		{
-			error_log('::::::::::::::::process_payment STARTED::::::::::::::::::');
+			try{
+			error_log('::::::::::::::::process_payment STARTED::::::::::::::::::'.$order_id);
 			global $woocommerce;
 			$order = wc_get_order($order_id);
 			$customer_id = $order->get_user_id();
@@ -852,35 +866,69 @@ function hblpay_init_gateway_class()
 				// $api_url = 'http://localhost:63896/api/Checkout';
 				// $page_url = 'http://localhost:1113/index.html#/checkout?data=';
 			}
+			error_log('::::::::::::::::Before Api call::::::::::ORDERID::::::::'.$order_id);
+			try{
 
-			 $f_response = callAPI('POST', $api_url, $jsondata);
-			 //error_log("afterapi call...".json_decode($f_response,true));
-			// $jsonData = json_decode(wp_remote_retrieve_body($f_response), true);
-			// $jsonData = json_decode($f_response,true);
-
-			// error_log("jsondata..".json_encode($f_response, JSON_PRETTY_PRINT));
-			 //die();
-
-			 $f_url = $page_url . encodeString($f_response['Data']['SESSION_ID']);
-			// error_log(print_r($jsonData['Data']['SESSION_ID'].$token_valid,1));
-
-			if(!isset($f_response['Data']['SESSION_ID']))
+				$f_response = callAPI('POST', $api_url, $jsondata,$order_id);
+				error_log('::::::::::::::::API RESPONSE:::::::::ORDERID:::::::::'.$order_id.'::::'.print_r($f_response,1));
+			}
+			 catch (Exception $e)
 			{
+					error_log("::::ORDERID:::::.'.$order_id:::Web Exception Raised...".$e->getMessage().':::Error code: ' . $e->getCode().':::Error Line:' . $e->getLine());
+			}
+			 if(!$f_response){
+				 error_log('::::::::::::::::NO RESPONSE RECEIEVED DUE TO EXECEPTION:::::::::ORDERID:::::::::'.$order_id);
+				 return false;
+			 }
+
+			error_log('::::::::::::::::After Api Call Encrypted data receieved successfully:::::::::ORDERID:::::::::'.$order_id);
+
+			$jsonData = json_decode($f_response,true);
+
+			if($jsonData){
+			error_log(':::::::::::::::Decrypted data successfully::::::::ORDERID::::::::::'.$order_id);
+			}
+
+			 $f_url = $page_url . encodeString($jsonData['Data']['SESSION_ID']);
+
+			 if(!$f_url){
+				error_log('::::::::::::::::Redirection Stopped ::::::::::ORDERID::::::::'.$order_id);
 				return false;
 			}
 
-			error_log('::::::::::::::::process_payment ENDED WITH SUCCESS URL'. $f_url .'::::::::::::::::::');
+			error_log('::::::::::::::::Redirecting to URL with Session ID::::::::::ORDERID::::::::'.$f_url);
+
+			if(!isset($jsonData['Data']['SESSION_ID']))
+			{
+				error_log('::::::::::::::::Redirection not successfull-- NO Session ID::::::::::ORDERID::::::::'.$order_id);
+				return false;
+			}
+
+			error_log('::::::::::::::::process_payment ENDED WITH SUCCESS URL:::::::::::::::::::ORDERID::::::::::'.$order_id. $f_url);
+
 			return array(
 				'result'   => 'success',
-				'redirect' => $f_url
+				'redirect' => $f_url,
 			);
+		 }
+		 catch (Exception $e)
+		{
+				error_log("::::ORDERID:::::.'.$order_id:::Web Exception Raised...".$e->getMessage().':::Error code: ' . $e->getCode().':::Error Line:' . $e->getLine());
+		}
 
 		}
 
 		public function getRequestObject($order, $order_id)
 		{
-			error_log('::::::::::::::::getRequestObject STARTED::::::::::::::::::');
+			try{
+				error_log('::::::::::::::::getRequestObject STARTED::::::::::::::::::ORDERID::::'.$order_id );
 			global $post;
+
+			global $wp_version;
+			$php_version = phpversion();
+		//	$plugin_version = '2.0.1';
+	 	//	$php_version = $version;
+	 	//	$versions =
 
 			$shippingPackageName = '';
 			$shippingPackageCost = '0';
@@ -1192,13 +1240,6 @@ else{
 if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' && $ShipToCity == ''
 	&& $ShipToState == '' && $ShipToCountry == '' && $ShipToPostalCode == '' ) {
 
-// $main_data = array (
-// 	'Data1' => $USER_ID,
-// 	'Data2' => encryptData($PASSWORD,$enc_key),
-// 	'Data3' => "Aeskey",
-// 	'Data4' => "$custom_data"
-// );
-
 			$custom_data = array (//all fields will be plain text
 				 'USER_ID' => $USER_ID,
 				 'PASSWORD' => encryptData($PASSWORD,$enc_key),//password will be plain text from now.
@@ -1215,6 +1256,16 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 					'DISCOUNT_ON_TOTAL' => encryptData($DISCOUNT_ON_TOTAL,$enc_key),
 					'SUBTOTAL' => encryptData($SUBTOTAL,$enc_key)
 				),
+
+				// Plugin Related versions
+				'EXTERNAL_DETAIL' => array (
+					'MERCHANT_PLATFORM' => encryptData('Wordpress',$enc_key),
+				//	'PLUGIN_VERSION' => encryptData($versions,$enc_key),
+				  'PLUGIN_VERSION' => encryptData('2.0.1|'.$php_version,$enc_key),
+					'BUILD_VERSION' => encryptData($wp_version,$enc_key),
+					'RELEASE_DATE' => encryptData('1-11-2022',$enc_key)
+				),
+
 				'ADDITIONAL_DATA' => array (
 					'BILL_TO_FORENAME' => encryptData($bill_to_forename,$enc_key),
 					'BILL_TO_SURNAME' => encryptData($BillToSurName,$enc_key),
@@ -1227,7 +1278,6 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 					'BILL_TO_ADDRESS_POSTAL_CODE' => encryptData($bill_to_address_postal_code,$enc_key),
 
 					//'SHIP_TO_PHONE' => encryptData($ShipToPhone,$enc_key),
-
 					'CURRENCY' => encryptData($currency_code,$enc_key),
 					'REFERENCE_NUMBER' => encryptData($order_id,$enc_key),
 					'PAYMENT_TOKEN'=> $token_valid,
@@ -1265,6 +1315,17 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 					'DISCOUNT_ON_TOTAL' => encryptData($DISCOUNT_ON_TOTAL,$enc_key),
 					'SUBTOTAL' => encryptData($SUBTOTAL,$enc_key)
 				),
+
+				// Plugin Related versions
+				'EXTERNAL_DETAIL' => array (
+					'MERCHANT_PLATFORM' => encryptData('Wordpress',$enc_key),
+					//	'PLUGIN_VERSION' => encryptData($versions,$enc_key),
+				  'PLUGIN_VERSION' => encryptData('2.0.1|'.$php_version,$enc_key),
+					'BUILD_VERSION' => encryptData($wp_version,$enc_key),
+					'RELEASE_DATE' => encryptData('1-11-2022',$enc_key)
+
+				),
+
 				'ADDITIONAL_DATA' => array (
 					'BILL_TO_FORENAME' => encryptData($bill_to_forename,$enc_key),
 					'BILL_TO_SURNAME' => encryptData($BillToSurName,$enc_key),
@@ -1382,111 +1443,83 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 			}
 
 			$custom_data['ORDER']['OrderSummaryDescription'] = $OrderSummaryDescription;
-			error_log('::::::::::::::::getRequestObject ENDED::::::::::::::::::'.json_encode($custom_data,JSON_PRETTY_PRINT));
+			error_log('::::::::::::::::getRequestObject ENDED::::::::ORDERID:::::.'.$order_id.'.:::::'.print_r($custom_data,1));
+			error_log('::::::::::::::::Billing First Name::::::::::::::::::'.$bill_to_forename.'::::ORDERID:::::.'.$order_id);
+			error_log('::::::::::::::::Billing Last Name::::::::::::::::::'.$BillToSurName.'::::ORDERID:::::.'.$order_id);
 			return $custom_data;
+		}
+		catch (Exception $e)
+			{
+					error_log("::::ORDERID:::::.'.$order_id:::Web Exception Raised...".$e->getMessage().':::Error code: ' . $e->getCode().':::Error Line:' . $e->getLine());
+			}
 		}
  	}
 
-	function callAPI($method, $url, $data)
+	function callAPI($method, $url, $data,$order_id)
 	{
-	 try
-	 {
-	 	error_log('::::::::::::::::callAPI Started::::::::::::::::::');
-		// 	//error_log("api data....". json_encode($data, JSON_PRETTY_PRINT));
-		 	$admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings;
+		error_log('::::::::::::::::callAPI Started::::::::::ORDERID::::::::'.$order_id);
+		 //error_log(print_r($data,1));
+		 $admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings;
+			 $curl = curl_init();
+		 switch ($method)
+		 {
+			 case "POST":
+				 curl_setopt($curl, CURLOPT_POST, 1);
+				 if ($data)
+					 curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
+				 break;
+			 case "PUT":
+				 curl_setopt($curl, CURLOPT_CUSTOMREQUEST, "PUT");
+				 if ($data)
+				 curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
+				 break;
+			 default:
+				 if ($data)
+					 $url = sprintf("%s?%s", $url, http_build_query($data));
+		 }
 
-// 		    $curl = curl_init();
-// 		   // error_log('URL1 : '.$url);
-// 			switch ($method)
-// 			{
-// 				case "POST":
-// 					curl_setopt($curl, CURLOPT_POST, 1);
-// 					if ($data)
-// 						curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
-// 					break;
-// 				case "PUT":
-// 					curl_setopt($curl, CURLOPT_CUSTOMREQUEST, "PUT");
-// 					if ($data)
-// 					curl_setopt($curl, CURLOPT_POSTFIELDS, $data);
-// 					break;
-//
-// 				default:
-// 					if ($data)
-// 						$url = sprintf("%s?%s", $url, http_build_query($data));
-// 			}
-//
-// 			curl_setopt($curl, CURLOPT_URL, $url);
-// 			curl_setopt($curl, CURLOPT_HTTPHEADER, array('Content-Type: application/json'));
-// 			curl_setopt($curl, CURLOPT_RETURNTRANSFER, 1);
-// 			curl_setopt($curl, CURLOPT_HTTPAUTH, CURLAUTH_BASIC);
-//
-//
-//
-//
-// 			if($admin_settings['is_live'] === 'yes')
-// 			{
-// 				curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
-// 				curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
-// 			}
-//
-// 			if($admin_settings['use_proxy'] === 'yes')
-// 			{
-// 				$proxy = $admin_settings['proxy'];
-// 				curl_setopt($curl, CURLOPT_PROXY, $proxy);
-// 			}
-//
-// 			$result = curl_exec($curl);
-//
-// 	//		error_log('this   '.$result);
-//
-// 			if(!$result)
-// 			{
-// 				error_log("Internet Connection Failure");
-// 				return false;
-// 			}
-// 			curl_close($curl);
-// 		return $result;
+		 curl_setopt($curl, CURLOPT_URL, $url);
+		 curl_setopt($curl, CURLOPT_HTTPHEADER, array('Content-Type: application/json'));
+		 curl_setopt($curl, CURLOPT_RETURNTRANSFER, 1);
+		 curl_setopt($curl, CURLOPT_HTTPAUTH, CURLAUTH_BASIC);
+		 curl_setopt($curl, CURLOPT_FAILONERROR, true);
+		 //PROTOCOL_ERROR
+		 curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
+		 error_log('URL : '.$url);
 
-/**************** Using HTTP API ******************/
-if($admin_settings['use_proxy'] === 'yes')
- {
-	 		$proxy = $admin_settings['proxy'];
-			$proxy_settings=explode(':', $proxy);
-			//error_log(print_r($proxy_settings,1));
-			/* Configure HTTP Proxy Server */
-			define('WP_PROXY_HOST', $proxy_settings[0].':'.$proxy_settings[1]);
-			define('WP_PROXY_PORT', $proxy_settings[2]);
-			define('WP_PROXY_USERNAME', '');
-			define('WP_PROXY_PASSWORD', '');
-			define('WP_PROXY_BYPASS_HOSTS', 'localhost');
-		}
-	$args = array(
-	        'method' => 'POST',
-					 //'sslverify' => false,
-					 'timeout' => 45,
-					'headers' => array(
-                'Content-Type' => 'application/json'
-            ),
-	        'body' => $data
-	    );
-//error_log("args....".print_r($args,1));
-// Set the content type to application/json and add a body
-          $response = wp_remote_post($url,$args);
-					if(!json_decode(wp_remote_retrieve_body($response)))
-					{
-						error_log("Internet Connection Failure");
-						return false;
-					}
- //error_log(print_r($response,1).'::::::::::::::::callAPI ENDED::::::::::::::::::');
- error_log('::::::::::::::::callAPI ENDED::::::::::::::::::');
- return json_decode(wp_remote_retrieve_body($response), true);
-/******************end using api http ********************/
-		}
-		catch (Exception $e)
-		{
-			error_log($e->getMessage());
-			die("Something Went wrong With Your Request. Please Try Again Later !");
-		}
+		 if($admin_settings['is_live'] === 'yes')
+		 {
+			 curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
+			 curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, 0);
+		 }
+
+		 if($admin_settings['use_proxy'] === 'yes')
+		 {
+			 $proxy = $admin_settings['proxy'];
+			 curl_setopt($curl, CURLOPT_PROXY, $proxy);
+		 }
+
+		 $result = curl_exec($curl);
+
+		 if (curl_errno($curl)) {
+
+			 $error_msg = curl_error($curl);
+
+			 }
+
+			 if (isset($error_msg)) {
+				 throw new Exception($error_msg);
+			 }
+		 // if(!$result)
+		 // {
+		 // 	error_log("Internet Connection Failure");
+		 // 	return false;
+		 // }
+		 curl_close($curl);
+		 error_log('::::::::::::::::closing CURL connection::::::::ORDERID::::'.$order_id);
+
+		 error_log('::::::::::::::::callAPI ENDED::::::::::::::::::ORDERID::::'.$order_id);
+		 return $result;
 	}
 
 	function encryptData($plainData, $publicPEMKey)
@@ -1494,12 +1527,15 @@ if($admin_settings['use_proxy'] === 'yes')
 		$plainData=utf8_encode($plainData);
 		$partialEncrypted = '';
 		$encryptionOk = openssl_public_encrypt($plainData, $partialEncrypted, $publicPEMKey,OPENSSL_PKCS1_PADDING);
+		if(!$encryptionOk){
+			throw new Exception("Something went wrong with Encryption");
+		}
 		return base64_encode($partialEncrypted);
 	}
 
 	function encodeString($plainData)
 	{
-		$plainData=utf8_encode($plainData);
+		$plainData=utf8_encode($plainData ?? '');
 		return base64_encode($plainData);
 	}
 
