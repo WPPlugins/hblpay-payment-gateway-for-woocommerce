@@ -1,22 +1,23 @@
+
 <?php
-/**
+/*
  * Plugin Name: HBLPAY Payment Gateway for WooCommerce
  * Plugin URI: https://wordpress.org/plugins/hblpay-payment-gateway-for-woocommerce
  * Description: Collect payment from multiple payment gateway on your store.
  * Author: HBL
  * Author URI: https://hbl.com
- * Version: 2.0.1
- * Requires at least: 5.8.0
- * Requires PHP: 7.4.0
+ * Version: 3.2.0
+ * Requires at least: 5.6
  * Tested up to: 6.1.1
- * WC requires at least: 5.1
- * WC tested up to:  7.2.2
+ * WC requires at least: 5.9
+ * WC tested up to: 7.0.0
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
 */
+
 ob_start();
 					//----------------**setting version requirements** defing minimum version for WC---------------------------//
-define( 'WC_HBLPAY_MIN_WC_VER', '5.1' );
+define( 'WC_HBLPAY_MIN_WC_VER', '5.9' );
 //--------function declared here and called in main init class----------------//
 function woocommerce_hblpay_missing_wc_notice() {
 	/* translators: 1. URL link. */
@@ -35,7 +36,7 @@ add_action( 'rest_api_init', 'HBLPAYPGW_mark_status_completed');
 function HBLPAYPGW_mark_status_completed()
 {
 	register_rest_route('hblpay_response/v1','checkout',array(
-		'methods' => WP_REST_SERVER::READABLE,
+		'methods' => WP_REST_Server::READABLE,
 		'callback' => 'hblpay_response_result',
 		'permission_callback' => '__return_true'
 	));
@@ -142,7 +143,7 @@ add_filter( 'auto_update_plugin', '__return_true' );
 function hblpay_response_result()
 {
 
-	try{
+try{
 
 	if(isset($_GET['data']))
 	{
@@ -167,7 +168,7 @@ function hblpay_response_result()
 		}
 
 		parse_str($url_params,$paramArray);
-	//	error_log("test\n" . json_encode($paramArray, JSON_PRETTY_PRINT));
+		error_log("test\n" . json_encode($paramArray, JSON_PRETTY_PRINT));
 
 
 		$order_message = '';
@@ -188,7 +189,7 @@ function hblpay_response_result()
 			wp_safe_redirect( home_url() . $redirection_url, 301 );
 			exit;
 		}
-			error_log(print_r($paramArray,1));
+
 		if($paramArray['RESPONSE_CODE'] == '100' || $paramArray['RESPONSE_CODE'] == '0' || $paramArray['RESPONSE_CODE'] == '300' || $paramArray['RESPONSE_CODE'] == '00')
         {
 
@@ -196,17 +197,18 @@ function hblpay_response_result()
             {
                 HBLPAYPGW_mark_order_completed($paramArray['ORDER_REF_NUMBER'], $paramArray['RESPONSE_MESSAGE']);
 								error_log('::::::::::::::::UPDATING ORDER STATUS TO COMPLETED/Processing::::::::::::::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
-            }
+								wc_order_add_discount($paramArray['ORDER_REF_NUMBER'],$paramArray['DISCOUNTED_AMOUNT'],$paramArray['DISCOUNT_CAMPAIGN_ID']);
+								error_log('::::::::::::::::Added Bin Discounts::::::::::::::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
+					  }
 
             $redirection_url = '/checkout/order-received?cusdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
 
             //check if user wants to save card or not
 
-		$save_card_or_not = get_post_meta( $paramArray['ORDER_REF_NUMBER'], 'save_card', true );
-
+		$save_card_or_not = get_post_meta($paramArray['ORDER_REF_NUMBER'], 'save_card', true );
 if($user_id != null){
 		if($save_card_or_not == '1'){
-					error_log('::::::::::::::::Saving Card information:::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
+
 					//if there is token in return url--add or update card request-----------MZ
 
 					if($paramArray['CS_RESP_TOKEN'] && $paramArray['CARD_NUM_MASKED'] != NULL ){
@@ -240,8 +242,9 @@ if($user_id != null){
 		{
 			HBLPAYPGW_mark_order_hold($paramArray['ORDER_REF_NUMBER'], $paramArray['RESPONSE_MESSAGE']);
 			error_log('::::::::::::::::UPDATING ORDER STATUS TO ON HOLD::::::::::::::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
-
 			$redirection_url = '/checkout/order-received?cusdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
+			wc_order_add_discount($paramArray['ORDER_REF_NUMBER'],$paramArray['DISCOUNTED_AMOUNT'],$paramArray['DISCOUNT_CAMPAIGN_ID']);
+			error_log('::::::::::::::::Added Bin Discounts::::::RESPONSECODE: 481::::::::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
 		}
 
 		else if ($paramArray['RESPONSE_CODE'] == '' || $paramArray['RESPONSE_CODE'] == '112')
@@ -255,15 +258,12 @@ if($user_id != null){
 		}
         else
         {
-            // if(isset($paramArray['ORDER_REF_NUMBER']) && $paramArray['ORDER_REF_NUMBER'] != null && $paramArray['ORDER_REF_NUMBER'] != '')
-            // {
               	HBLPAYPGW_mark_order_failed($paramArray['ORDER_REF_NUMBER'], $paramArray['RESPONSE_MESSAGE']);
-            // }
+								error_log('::::::::::::::::UPDATING ORDER STATUS TO FAILED:::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
 
             $redirection_url ='/order-cancelled?cusdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE'] );
 
         }
-
 
 		$decrypted_string = $url_params;
 
@@ -413,14 +413,15 @@ add_filter( 'woocommerce_thankyou_order_received_text', 'HBLPAYPGW_thank_you_tit
 function HBLPAYPGW_thank_you_title_modify()
 {
 	$encodedStr = parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY);
-	$str_params = strpos($encodedStr, 'cusdata=');
-	//echo $str_params;
-	if($str_params === 0)
-	{
-
+	if(strpos($encodedStr, 'cusdata=')){
+		$str_params = strpos($encodedStr, 'cusdata=');
 		$encodedStr = str_replace("cusdata=", "", $encodedStr);
 		$items = decodeString($encodedStr);
 		parse_str($items, $paramArray);
+
+	error_log(print_r($paramArray,1));
+	if($str_params === 0)
+	{
 
 		if($paramArray['RESPONSE_CODE'] === '')
 		{
@@ -431,11 +432,16 @@ function HBLPAYPGW_thank_you_title_modify()
 			//when payment is successfull order received page message***
 			return $paramArray['RESPONSE_MESSAGE'] . 'Your order number is ' .$paramArray['ORDER_REF_NUMBER'] . '<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
 		}
-	}
+}
 	else
 	{
-		return 'Thank you. Your order has been received.' . 'Your order number is ' .$paramArray['ORDER_REF_NUMBER'] . '<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
-	}
+
+			return 'Thank you. Your order has been received.' . 'Your order number is ' .$paramArray['ORDER_REF_NUMBER'] . '<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
+}
+}
+else{
+	return 'Thank you. Your order has been received.';
+}
 }
 
 
@@ -567,7 +573,7 @@ function hblpay_init_gateway_class()
 			$this->enabled = $this->get_option( 'enabled' );
 			$this->private_key = $this->get_option( 'private_key' );
 			$this->publishable_key = $this->get_option( 'gateway_public_key' );
-			$this->tokenization = $this->get_option( 'enable_tokenization' );
+		//	$this->plugin_version = $this->get_option( 'selected_plugin_version' );
 
 			// $this->testmode = 'yes' === $this->get_option( 'testmode' );
 			// $this->private_key = $this->testmode ? $this->get_option( 'test_private_key' ) : $this->get_option( 'private_key' );
@@ -575,23 +581,16 @@ function hblpay_init_gateway_class()
 
 			// This action hook saves the settings
 			add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, array( $this, 'process_admin_options' ) );
-			  add_action( 'woocommerce_checkout_update_order_meta', array($this,'add_save_card_to_table'));
-			// We need custom JavaScript to obtain a token
-			//add_action( 'wp_enqueue_scripts', array( $this, 'payment_scripts' ) );
-
+			add_action( 'woocommerce_checkout_update_order_meta', array($this,'add_save_card_to_table'));
+			add_action( 'woocommerce_checkout_update_order_meta', array($this,'add_discount_to_table'));
+			add_action( 'woocommerce_checkout_update_order_meta', array($this,'add_campaign_id_to_table'));
+			add_action( 'woocommerce_admin_order_totals_after_discount', array($this, 'wc_show_discount_admin'));
+			add_action('woocommerce_order_details_after_order_table_items',array($this,'wc_show_discount_client'));
+		  add_action( 'woocommerce_admin_order_data_after_order_details',array($this,'wc_show_campaignid_admin'));
 			// You can also register a webhook here
 			 add_action( 'rest_api_init', 'HBLPAYPGW_mark_status_completed');
-			 	//hook dropdown for saved cards
-			// add_action('woocommerce_review_order_after_submit', array($this,'select_cards_custom'));
-			 //hook to save save card option in post_meta() table
-
-			 // custom checkout field validation
-		//	 add_action( 'woocommerce_after_checkout_validation', 'validate_fields' );
-			 //add_action( 'wp_enqueue_scripts', 'enqueue_select2_jquery' );
 			 add_action( 'wp_enqueue_scripts', 'HBLPAYPGW_wp_enqueue_scripts_callback' );
-			 // Conditional Show hide checkout fields based on chosen payment methods
-			// add_action( 'woocommerce_after_checkout_billing_form', array($this,'conditionally_show_hide_save_card'));
-			// add_action( 'init', 'user_card_management_add_endpoint' );
+
  		}
 
 
@@ -602,6 +601,7 @@ function hblpay_init_gateway_class()
  		 */
 		public function init_form_fields()
 		{
+
 				$this->form_fields = array(
 				'enabled' => array(
 					'title'       => 'Enable/Disable',
@@ -667,22 +667,25 @@ function hblpay_init_gateway_class()
 					'title'       => 'Store Private Key',
 					'type'        => 'password'
 				),
-				'selected_method' => array(
-					'title'       => 'Selected Payment Gateway',
+
+				'selected_plugin_version' => array(
+					'title'       => 'Select Plugin Version',
 					'type'        => 'select',
 					'options'       => array(
-						'0'          => __("None", "woocommerce"),
-						'1001'  => __("Union Pay", "woocommerce"),
-						'1002'  => __("Cybersource", "woocommerce"),
+						'nf'          => __("Without Tokenization", "woocommerce"),
+						'tokenization'  => __("With Tokenization", "woocommerce"),
+						'aes'  => __("Version V2", "woocommerce")
 						)
 				),
-				'enable_tokenization' => array(
-					'title'       => 'Enable Tokenization',
-					'type'        => 'checkbox',
-					'label'       => '',
-					'description' => '',
-					'default'     => 'no'
-				)
+	'selected_method' => array(
+		'title'       => 'Selected Payment Gateway',
+		'type'        => 'select',
+		'options'       => array(
+			'0'          => __("None", "woocommerce"),
+			'1001'  => __("Union Pay", "woocommerce"),
+			'1002'  => __("Cybersource", "woocommerce"),
+			)
+	)
 
 			);
 		}
@@ -691,12 +694,7 @@ function hblpay_init_gateway_class()
 	 public function payment_fields(){
 		$admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings;
 		//error_log("settings..".$admin_settings['enable_tokenization']);
-		if($admin_settings['enable_tokenization'] === 'no'){
-			if( $this->description ){
-			 echo wp_kses_post( wpautop( wptexturize( $this->description ) ) );
-		 }
-		}
-		 if($admin_settings['enable_tokenization'] === 'yes'){
+		 if($admin_settings['selected_plugin_version'] === 'tokenization'){
 			 	$card_exist=HBLPAYPGW_get_card_token(get_current_user_id());
 				if(get_current_user_id() != null){
 			?>
@@ -716,17 +714,66 @@ function hblpay_init_gateway_class()
 			 </div>
 
 		<?php
-		if( $this->description ){
-			echo wp_kses_post( wpautop( wptexturize( $this->description ) ) );
-		}
+		//if( $this->description ){
+			//echo wp_kses_post( wpautop( wptexturize( $this->description ) ) );
+		//}
 		//		}
 			}
+		}
+		if( $this->description ){
+			echo wp_kses_post( wpautop( wptexturize( $this->description ) ) );
 		}
 }
 	 function add_save_card_to_table($order_id){
 			update_post_meta( $order_id, 'save_card', sanitize_text_field( $_POST ['save_card'] ) );
 		}
 
+		function add_discount_to_table($order_id){
+		//	echo $new_values;
+			update_post_meta( $order_id, 'discount', sanitize_text_field( $_POST ['discount'] ));
+		}
+
+		function add_campaign_id_to_table($order_id){
+		//	echo $new_values;
+			update_post_meta( $order_id, 'campaign_id', sanitize_text_field( $_POST ['campaign_id'] ));
+		}
+
+		function wc_show_discount_admin( $order_id ){
+		$discount =	get_post_meta($order_id, "discount", true);
+		if($discount) :
+	?>
+		<tr>
+		    <td class="label">Bin Discount:</td>
+		    <td width="1%"></td>
+		    <td class="total"><?php echo wc_price($discount); ?></td>
+		    </tr>
+				<?php
+				endif;
+}
+
+		function wc_show_discount_client( $order_id ){
+		  $order = wc_get_order($order_id);
+			$discount =	get_post_meta($order->get_id(), "discount", true);
+			error_log("discount...".$discount);
+			if($discount) :
+		?>
+		<tr>
+				<th scope="row">Bin Discount:</th>
+				<td><?php echo wc_price($discount); ?></td>
+			</tr>
+				<?php
+				endif;
+		}
+
+		function wc_show_campaignid_admin( $order_id ){
+			$order = wc_get_order($order_id);
+		 $campaign_id =	get_post_meta($order->get_id(), "campaign_id", true);
+		 if($campaign_id):
+			echo '<p class="form-field">
+		<label for="campaign_id">' .'CampaignID:   ' . $campaign_id. '</label>';
+endif;
+
+}
 
 		// public function payment_scripts()
 		// {
@@ -742,7 +789,7 @@ function hblpay_init_gateway_class()
 				if( is_checkout() && ! is_wc_endpoint_url() ){
 					global $woocommerce;
 					$admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings;
-				if($admin_settings['enable_tokenization'] === 'yes'){
+				if($admin_settings['selected_plugin_version'] === 'tokenization'){
 					if(get_current_user_id() != null){
 					if (  empty(sanitize_text_field( $_POST['select_cards'] )) ){
 							wc_add_notice( 'Please select at least one card', 'error' );
@@ -837,12 +884,18 @@ function hblpay_init_gateway_class()
 
 		public function process_payment($order_id)
 		{
-			try{
+
 			error_log('::::::::::::::::process_payment STARTED::::::::::::::::::'.$order_id);
 			global $woocommerce;
 			$order = wc_get_order($order_id);
 			$customer_id = $order->get_user_id();
-			$requestData = $this->getRequestObject($order, $order_id);
+			$admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings;
+			if($admin_settings['selected_plugin_version'] === 'aes'){
+				$requestData = $this->getRequestObjectAES($order, $order_id);
+		}
+		else{
+				$requestData = $this->getRequestObject($order, $order_id);
+		}
 
 
 			$jsondata = json_encode($requestData);
@@ -852,25 +905,40 @@ function hblpay_init_gateway_class()
 
 			$api_url = '';
 			$page_url = '';
+
 			$admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings;
 
 			if($admin_settings['is_live'] === 'yes')
 			{
+				if($admin_settings['selected_plugin_version'] === 'aes')
+				{
+					$api_url = 'https://digitalbankingportal.hbl.com/HostedCheckout/api/checkout/V2';
+					$page_url = 'https://digitalbankingportal.hbl.com/HostedCheckout/Site/index.html#/checkout?data=';
+				}
+				else
+				{
 				$api_url = 'https://digitalbankingportal.hbl.com/HostedCheckout/api/checkout';
 				$page_url = 'https://digitalbankingportal.hbl.com/HostedCheckout/Site/index.html#/checkout?data=';
+				}
 			}
 			else
 			{
+				if($admin_settings['selected_plugin_version'] === 'aes')
+				{
+					$api_url = 'https://testpaymentapi.hbl.com/HBLPay/api/Checkout/V2';
+					$page_url = 'https://testpaymentapi.hbl.com/HBLPay/Site/index.html#/checkout?data=';
+				}
+				else{
 				$api_url = 'https://testpaymentapi.hbl.com/HBLPay/api/checkout';
 				$page_url = 'https://testpaymentapi.hbl.com/HBLPay/Site/index.html#/checkout?data=';
-				// $api_url = 'http://localhost:63896/api/Checkout';
-				// $page_url = 'http://localhost:1113/index.html#/checkout?data=';
+				}
 			}
+
 			error_log('::::::::::::::::Before Api call::::::::::ORDERID::::::::'.$order_id);
 			try{
 
 				$f_response = callAPI('POST', $api_url, $jsondata,$order_id);
-				error_log('::::::::::::::::API RESPONSE:::::::::ORDERID:::::::::'.$order_id.'::::'.print_r($f_response,1));
+				error_log('::::::::::Response from API::::::'.print_r($f_response,1).':::::::::ORDERID:::::::::'.$order_id);
 			}
 			 catch (Exception $e)
 			{
@@ -904,18 +972,11 @@ function hblpay_init_gateway_class()
 				return false;
 			}
 
-			error_log('::::::::::::::::process_payment ENDED WITH SUCCESS URL:::::::::::::::::::ORDERID::::::::::'.$order_id. $f_url);
-
-			return array(
-				'result'   => 'success',
-				'redirect' => $f_url,
-			);
-		 }
-		 catch (Exception $e)
-		{
-				error_log("::::ORDERID:::::.'.$order_id:::Web Exception Raised...".$e->getMessage().':::Error code: ' . $e->getCode().':::Error Line:' . $e->getLine());
-		}
-
+		 error_log('::::::::::::::::process_payment ENDED WITH SUCCESS URL'. $f_url .'::::::::::::::::::');
+		 return array(
+			 'result'   => 'success',
+			 'redirect' => $f_url
+		 );
 		}
 
 		public function getRequestObject($order, $order_id)
@@ -923,12 +984,6 @@ function hblpay_init_gateway_class()
 			try{
 				error_log('::::::::::::::::getRequestObject STARTED::::::::::::::::::ORDERID::::'.$order_id );
 			global $post;
-
-			global $wp_version;
-			$php_version = phpversion();
-		//	$plugin_version = '2.0.1';
-	 	//	$php_version = $version;
-	 	//	$versions =
 
 			$shippingPackageName = '';
 			$shippingPackageCost = '0';
@@ -1142,7 +1197,7 @@ function hblpay_init_gateway_class()
 			/////////-------Section MDD3 and MDD4 END-------/////////
 //-------------------use of cards and send token----------------------MZ//////
 $admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings;
- if($admin_settings['enable_tokenization'] === 'yes'){
+ if($admin_settings['selected_plugin_version'] === 'tokenization'){
 			$consumer_id = get_current_user_id();
 			if(empty($consumer_id)){//for logout users
 				$bill_to_email=$bill_to_email;
@@ -1174,7 +1229,7 @@ $admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings
 //---------------end of use of save cards--------------------//
 
 $admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings;
- if($admin_settings['enable_tokenization'] === 'yes'){
+ if($admin_settings['selected_plugin_version'] === 'tokenization'){
 	 //error_log("token");
 //-------------if guest user or create account at checkout Behaviour-------------------------//
 	 			if((empty($selected_card) && !empty($consumer_id))  || (empty($selected_card) && empty($consumer_id))){
@@ -1240,6 +1295,8 @@ else{
 if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' && $ShipToCity == ''
 	&& $ShipToState == '' && $ShipToCountry == '' && $ShipToPostalCode == '' ) {
 
+
+
 			$custom_data = array (//all fields will be plain text
 				 'USER_ID' => $USER_ID,
 				 'PASSWORD' => encryptData($PASSWORD,$enc_key),//password will be plain text from now.
@@ -1256,16 +1313,14 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 					'DISCOUNT_ON_TOTAL' => encryptData($DISCOUNT_ON_TOTAL,$enc_key),
 					'SUBTOTAL' => encryptData($SUBTOTAL,$enc_key)
 				),
-
 				// Plugin Related versions
 				'EXTERNAL_DETAIL' => array (
 					'MERCHANT_PLATFORM' => encryptData('Wordpress',$enc_key),
 				//	'PLUGIN_VERSION' => encryptData($versions,$enc_key),
-				  'PLUGIN_VERSION' => encryptData('2.0.1|'.$php_version,$enc_key),
+				  'PLUGIN_VERSION' => encryptData('3.2.0|'.$php_version,$enc_key),
 					'BUILD_VERSION' => encryptData($wp_version,$enc_key),
-					'RELEASE_DATE' => encryptData('1-11-2022',$enc_key)
+					'RELEASE_DATE' => encryptData('1-26-2023',$enc_key)
 				),
-
 				'ADDITIONAL_DATA' => array (
 					'BILL_TO_FORENAME' => encryptData($bill_to_forename,$enc_key),
 					'BILL_TO_SURNAME' => encryptData($BillToSurName,$enc_key),
@@ -1278,6 +1333,7 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 					'BILL_TO_ADDRESS_POSTAL_CODE' => encryptData($bill_to_address_postal_code,$enc_key),
 
 					//'SHIP_TO_PHONE' => encryptData($ShipToPhone,$enc_key),
+
 					'CURRENCY' => encryptData($currency_code,$enc_key),
 					'REFERENCE_NUMBER' => encryptData($order_id,$enc_key),
 					'PAYMENT_TOKEN'=> $token_valid,
@@ -1315,17 +1371,14 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 					'DISCOUNT_ON_TOTAL' => encryptData($DISCOUNT_ON_TOTAL,$enc_key),
 					'SUBTOTAL' => encryptData($SUBTOTAL,$enc_key)
 				),
-
 				// Plugin Related versions
 				'EXTERNAL_DETAIL' => array (
 					'MERCHANT_PLATFORM' => encryptData('Wordpress',$enc_key),
-					//	'PLUGIN_VERSION' => encryptData($versions,$enc_key),
-				  'PLUGIN_VERSION' => encryptData('2.0.1|'.$php_version,$enc_key),
+				//	'PLUGIN_VERSION' => encryptData($versions,$enc_key),
+				  'PLUGIN_VERSION' => encryptData('3.2.0|'.$php_version,$enc_key),
 					'BUILD_VERSION' => encryptData($wp_version,$enc_key),
-					'RELEASE_DATE' => encryptData('1-11-2022',$enc_key)
-
+					'RELEASE_DATE' => encryptData('1-26-2023',$enc_key)
 				),
-
 				'ADDITIONAL_DATA' => array (
 					'BILL_TO_FORENAME' => encryptData($bill_to_forename,$enc_key),
 					'BILL_TO_SURNAME' => encryptData($BillToSurName,$enc_key),
@@ -1443,7 +1496,9 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 			}
 
 			$custom_data['ORDER']['OrderSummaryDescription'] = $OrderSummaryDescription;
-			error_log('::::::::::::::::getRequestObject ENDED::::::::ORDERID:::::.'.$order_id.'.:::::'.print_r($custom_data,1));
+
+
+			error_log('::::::::::::::::getRequestObject ENDED::::::::ORDERID:::::.'.$order_id.'.:::::'.json_encode($custom_data,JSON_PRETTY_PRINT));
 			error_log('::::::::::::::::Billing First Name::::::::::::::::::'.$bill_to_forename.'::::ORDERID:::::.'.$order_id);
 			error_log('::::::::::::::::Billing Last Name::::::::::::::::::'.$BillToSurName.'::::ORDERID:::::.'.$order_id);
 			return $custom_data;
@@ -1453,7 +1508,463 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 					error_log("::::ORDERID:::::.'.$order_id:::Web Exception Raised...".$e->getMessage().':::Error code: ' . $e->getCode().':::Error Line:' . $e->getLine());
 			}
 		}
+
+
+		//*** |-|-|-|---- Request object of AES ----|-|-|-| ***
+		public function getRequestObjectAES($order, $order_id)
+		{
+			try{
+				error_log('::::::::::::::::getRequestObject aes STARTED::::::::::::::::::ORDERID::::'.$order_id );
+			global $post;
+
+			global $wp_version;
+			$php_version = phpversion();
+
+			$shippingPackageName = '';
+			$shippingPackageCost = '0';
+			foreach( $order->get_items( 'shipping' ) as $item_id => $shipping_item_obj )
+			{
+			  $shippingPackageName = $shipping_item_obj->get_name();
+			  $shippingPackageCost = strval($shipping_item_obj->get_total());
+			}
+
+			$shippingName = 'none';
+			$ddays = 0;
+			$shippingcost = $shippingPackageCost;
+			if(strlen($shippingPackageName) > 0)
+			{
+				$shippingName = $shippingPackageName;
+			}
+			else
+			{
+				$shippingName = 'none';
+			}
+
+			$orderTotalDiscount = 0;
+			foreach ($order->get_items() as $item_id => $item)
+			{
+				$orderTotalDiscount += (string)((int)$saving_price * (int)$product_quantity);
+			}
+
+			$DISCOUNT_ON_TOTAL = $orderTotalDiscount;
+			$SUBTOTAL = $order->get_total();
+
+			$bill_to_forename = $order->get_billing_first_name();
+			$BillToSurName = $order->get_billing_last_name();
+			$bill_to_email =  $order->get_billing_email();
+			$BillToPhone = $order->get_billing_phone();
+			$bill_to_address_line1 = $order->get_billing_address_1();
+			if($order->get_billing_address_2() != '')
+			{
+				$bill_to_address_line1 .= $bill_to_address_line1.' '.$order->get_billing_address_2();
+			}
+
+			$BillToCity = $order->get_billing_city();
+		//	error_log('$BillToCity::::::' . $order->get_billing_city() . '::::::$BillToCity');
+			//$token_array = WC_Payment_Tokens::get_order_tokens($order_data['id']);
+			//error_log('tokenn::::::'.print_r(WC_Payment_Tokens::get_order_tokens($order_data['id'])));
+			$bill_to_address_state = $order->get_billing_state();
+			$BillToCountry = $order->get_billing_country();
+			$billing_postcode=sanitize_text_field($_POST[ 'billing_postcode' ]);
+
+			if(isset($billing_postcode)){
+				$bill_to_address_postal_code = $billing_postcode;
+			//	error_log("bill_potsal".$bill_to_address_postal_code);
+			}
+			else {
+				$bill_to_address_postal_code = '';
+			}
+
+				$ShipToForeName = $order->get_shipping_first_name();
+				$ShipToSurName = $order->get_shipping_last_name();
+				$ShipToEmail = $order->get_billing_email();
+				$ShipToPhone = $order->get_billing_phone();
+				$ShipToAddressLine1 = $order->get_shipping_address_1();
+				if($order->get_shipping_address_2() != '')
+				{
+					$ShipToAddressLine1 .= $ShipToAddressLine1.' '.$order->get_shipping_address_2();
+				}
+
+				$ShipToCity = $order->get_shipping_city();
+				$ShipToState = $order->get_shipping_state();
+				$ShipToCountry = $order->get_shipping_country();
+				$ShipToPostalCode = $order->get_shipping_postcode();
+//error_log("ship_postal".$ShipToPostalCode);
+
+
+						// $ShipToForeName = $order->get_billing_first_name();
+						// $ShipToSurName = $order->get_billing_last_name();
+						// $ShipToEmail = $order->get_billing_email();
+						// $ShipToPhone = $order->get_billing_phone();
+						// $ShipToAddressLine1 = $order->get_billing_address_1();
+						// if($order->get_billing_address_2() != '')
+						// {
+						// 	$ShipToAddressLine1 .= $ShipToAddressLine1.' '.$order->get_shipping_address_2();
+						// }
+
+						// $ShipToCity = $order->get_billing_city();
+						// $ShipToState = $order->get_billing_state();
+						// $ShipToCountry = $order->get_billing_country();
+						// $ShipToPostalCode = $order->get_billing_postcode();
+
+
+			$admin_settings = WC()->payment_gateways->payment_gateways()['hblpay']->settings;
+
+			$USER_ID = $admin_settings['client_name'];
+			$PASSWORD = $admin_settings['password'];
+			$CHANNEL = $admin_settings['channel'];
+			$RETURN_URL = home_url() . '/wp-json/hblpay_response/v1/checkout';
+			$CANCEL_URL = home_url() . '/wp-json/hblpay_response/v1/checkout';
+			//$RETURN_URL = $admin_settings['return_url'] . '/wp-json/hblpay_response/v1/checkout';
+			//$CANCEL_URL = $admin_settings['return_url'] . '/wp-json/hblpay_response/v1/checkout';
+			$Default_Payment_Gateway = $admin_settings['selected_method'];
+
+
+
+			/////////-------Section MDD3 and MDD4 Start-------/////////
+			global $woocommerce;
+			$cart_items = $woocommerce->cart->get_cart();
+			$cb_items = array();
+
+			 if(!empty($cart_items))
+			 {
+				 if(count($cart_items) == 1)
+				 {
+					 $x = 0;
+					 foreach($cart_items  as $values)
+					 {
+						 if($values[ 'product_id' ])
+						 {
+							 $product = new WC_Product( $values['product_id']);
+							 $products_cats = $product->get_category_ids();
+						 }
+						 else
+						 {
+							 $product = new WC_Product( $values['variation_id']);
+							 $products_cats = $product->get_category_ids();
+						 }
+
+						 $_product = $values['data']->post;
+
+						 $cb_items[ 'merchant_defined_data4' ] = cyber_clean($_product->post_title);
+
+						if( is_array($products_cats) && ! empty($products_cats))
+						{
+							$c = array();
+							foreach ($products_cats as $value)
+							{
+								if( $term = get_term_by( 'id', $value, 'product_cat' ) )
+								{
+									$c[] = $term->name;
+								}
+							}
+
+							$products_cats = implode( ',', $c );
+						}
+						else
+						{
+							$products_cats = '';
+						}
+
+						$cb_items['merchant_defined_data3'] = cyber_clean($products_cats);
+
+						 $x++;
+					 }
+				 }
+				 else
+				 {
+					$x = 0;
+					foreach( $cart_items  as $values )
+					{
+
+						if( $values[ 'product_id' ] )
+						{
+							$product = new WC_Product( $values['product_id']);
+							$products_cats = $product->get_category_ids();
+						}
+						else
+						{
+							$product = new WC_Product( $values['variation_id']);
+							$products_cats = $product->get_category_ids();
+						}
+
+						$_product = $values['data']->post;
+
+						$mdd_product['name'][] = $_product->post_title;
+
+						if( ! empty($products_cats) && is_array($products_cats))
+						{
+							foreach ( $products_cats as $key => $value)
+							{
+								$mdd_product[ 'cats' ][]  = $value;
+							}
+						}
+						else
+						{
+							$mdd_product[ 'cats' ]  = $products_cats;
+						}
+
+						$x++;
+					}
+
+					if(!empty($mdd_product[ 'name' ]) && is_array($mdd_product[ 'name' ]))
+					{
+						$cb_items['merchant_defined_data4'] = cyber_clean(implode( ',', $mdd_product[ 'name' ]));
+					}
+
+					if( ! empty($mdd_product[ 'cats' ]) && is_array($mdd_product[ 'cats' ] ))
+					{
+						$c = array();
+
+						foreach ($mdd_product[ 'cats' ] as  $value)
+						{
+							if( $term = get_term_by( 'id', $value, 'product_cat' ) )
+							{
+								$c[] = $term->name;
+							}
+						}
+						$cb_items[ 'merchant_defined_data3' ] = cyber_clean(implode( ',', $c));
+					}
+
+				 }
+
+			 }
+			/////////-------Section MDD3 and MDD4 END-------/////////
+		//	 error_log("test type\n" . json_encode($payment_type, JSON_PRETTY_PRINT));
+	//-----------------------------------------End ---------------------------------------/////////
+			$previous_customer = ( $consumer_id == 0 ? 'NO' : 'YES' );
+
+			$mdd1 = 'WC';
+			$mdd2 = 'YES';
+			$mdd3 = $cb_items[ 'merchant_defined_data3' ];
+			$mdd4 = $cb_items[ 'merchant_defined_data4' ];
+			$mdd5 = '';
+			if($previous_customer)
+			{
+				$mdd5 = $consumer_id;
+			}
+
+			$mdd6 = $shippingPackageName;
+			$mdd7 = $woocommerce->cart->get_cart_contents_count();
+			$mdd8 = $woocommerce->customer->get_billing_country();
+
+			$mdd20 = __('NO', 'woocommerce');
+
+			$mddallowedlength = 100;
+
+			$currency_code = $order->get_currency();
+
+			$customer_id = $order->get_user_id();
+			$enc_key = $admin_settings['gateway_public_key'];
+			$enc_key = str_replace("-----BEGIN PUBLIC KEY-----","-----BEGIN PUBLIC KEY-----\n",$enc_key);
+			$enc_key = str_replace("-----END PUBLIC KEY-----","\n-----END PUBLIC KEY-----",$enc_key);
+
+if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' && $ShipToCity == ''
+	&& $ShipToState == '' && $ShipToCountry == '' && $ShipToPostalCode == '' ) {
+
+		$custom_data = array (//all fields will be plain text
+			'CHANNEL' => $CHANNEL,
+			'RETURN_URL' => $RETURN_URL,
+			'CANCEL_URL' => $CANCEL_URL,
+			'TYPE_ID' => $Default_Payment_Gateway,
+			'SHIPPING_DETAIL' => array (
+				'NAME' => $shippingName,
+				'DELIEVERY_DAYS' => $ddays,//modify if shipping days applicable
+				'SHIPPING_COST' => $shippingcost
+			),
+			'ORDER' => array (
+				'DISCOUNT_ON_TOTAL' => $DISCOUNT_ON_TOTAL,
+				'SUBTOTAL' => $SUBTOTAL
+			),
+			'ADDITIONAL_DATA' => array (
+				'BILL_TO_FORENAME' => $bill_to_forename,
+				'BILL_TO_SURNAME' => $BillToSurName,
+				'BILL_TO_EMAIL' => $bill_to_email,
+				'BILL_TO_PHONE' => $BillToPhone,
+				'BILL_TO_ADDRESS_LINE' => TrimString(clean_special_chars($bill_to_address_line1),50),
+				'BILL_TO_ADDRESS_CITY' => TrimString(clean_special_chars($BillToCity),50),
+				'BILL_TO_ADDRESS_STATE' => $bill_to_address_state,
+				'BILL_TO_ADDRESS_COUNTRY' => $BillToCountry,
+				'BILL_TO_ADDRESS_POSTAL_CODE' => $bill_to_address_postal_code,
+
+				//'SHIP_TO_PHONE' => encryptData($ShipToPhone,$enc_key),
+
+				'CURRENCY' => $currency_code,
+				'REFERENCE_NUMBER' => $order_id,
+				'PAYMENT_TYPE'=> $payment_type,
+				'CUSTOMER_ID' => $customer_id,
+				'MerchantFields' => array (
+					'MDD1' => TrimString($mdd1,$mddallowedlength),
+					'MDD2' => TrimString($mdd2,$mddallowedlength),
+					'MDD3' => TrimString($mdd3,$mddallowedlength),
+					'MDD4' => TrimString($mdd4,$mddallowedlength),
+					'MDD5' => TrimString($mdd5,$mddallowedlength),
+					'MDD6' => TrimString($mdd6,$mddallowedlength),
+					'MDD7' => TrimString($mdd7,$mddallowedlength),
+					'MDD8' => TrimString($mdd8,$mddallowedlength),
+					'MDD20' => TrimString($mdd20,$mddallowedlength)
+				)
+			)
+		 );
+}
+else{
+
+$custom_data = array (
+			'CHANNEL' => $CHANNEL,
+			'RETURN_URL' => $RETURN_URL,
+			'CANCEL_URL' => $CANCEL_URL,
+			'TYPE_ID' => $Default_Payment_Gateway,
+			'SHIPPING_DETAIL' => array (
+				'NAME' => $shippingName,
+				'DELIEVERY_DAYS' => $ddays,//modify if shipping days applicable
+				'SHIPPING_COST' => $shippingcost
+			),
+			'ORDER' => array (
+				'DISCOUNT_ON_TOTAL' => $DISCOUNT_ON_TOTAL,
+				'SUBTOTAL' => $SUBTOTAL
+			),
+			'ADDITIONAL_DATA' => array (
+				'BILL_TO_FORENAME' => $bill_to_forename,
+				'BILL_TO_SURNAME' => $BillToSurName,
+				'BILL_TO_EMAIL' => $bill_to_email,
+				'BILL_TO_PHONE' => $BillToPhone,
+				'BILL_TO_ADDRESS_LINE' => TrimString(clean_special_chars($bill_to_address_line1),50),
+				'BILL_TO_ADDRESS_CITY' => TrimString(clean_special_chars($BillToCity),50),
+				'BILL_TO_ADDRESS_STATE' => $bill_to_address_state,
+				'BILL_TO_ADDRESS_COUNTRY' => $BillToCountry,
+				'BILL_TO_ADDRESS_POSTAL_CODE' => $bill_to_address_postal_code,
+
+				'SHIP_TO_FORENAME' => $ShipToForeName,
+				'SHIP_TO_SURNAME' => $ShipToSurName,
+				'SHIP_TO_PHONE' => $ShipToPhone,
+				'SHIP_TO_ADDRESS_LINE' => TrimString(clean_special_chars($ShipToAddressLine1),50),
+				'SHIP_TO_ADDRESS_CITY' => TrimString(clean_special_chars($ShipToCity),29),
+				'SHIP_TO_ADDRESS_STATE' => $ShipToState,
+				'SHIP_TO_ADDRESS_COUNTRY' => $ShipToCountry,
+				'SHIP_TO_ADDRESS_POSTAL_CODE' => $ShipToPostalCode,
+
+				'CURRENCY' => $currency_code,
+				'REFERENCE_NUMBER' => $order_id,
+				'PAYMENT_TYPE'=> $payment_type,
+				'CUSTOMER_ID' => $customer_id,
+				'MerchantFields' => array (
+					'MDD1' => TrimString($mdd1,$mddallowedlength),
+					'MDD2' => TrimString($mdd2,$mddallowedlength),
+					'MDD3' => TrimString($mdd3,$mddallowedlength),
+					'MDD4' => TrimString($mdd4,$mddallowedlength),
+					'MDD5' => TrimString($mdd5,$mddallowedlength),
+					'MDD6' => TrimString($mdd6,$mddallowedlength),
+					'MDD7' => TrimString($mdd7,$mddallowedlength),
+					'MDD8' => TrimString($mdd8,$mddallowedlength),
+					'MDD20' => TrimString($mdd20,$mddallowedlength)
+				)
+			)
+		 );
+
+}
+		$custom_data['ORDER'] =  array (
+				'DISCOUNT_ON_TOTAL' => $DISCOUNT_ON_TOTAL,
+				'SUBTOTAL' => $SUBTOTAL,
+				'OrderSummaryDescription' => array()
+			);
+
+		$OrderSummaryDescription = array();
+
+		$parent_category = 'Uncategorized';
+		$child_category = 'Uncategorized';
+
+		$orderTotalDiscount = 0;
+		foreach ($order->get_items() as $item_id => $item)
+		{
+			$product = $item->get_product();
+
+			$terms = get_the_terms ( $product->get_id(), 'product_cat' );
+
+			foreach ( $terms as $term )
+			{
+				if($term->parent == 0)
+				{
+					$parent_category = $term->name;
+				}
+				else if($term->parent != 0)
+				{
+					$child_category = $term->name;
+				}
+
+				if(count($terms) == 1)
+				{
+					$child_category = $parent_category;
+				}
+			}
+
+			$regular_price = (float) $product->get_regular_price();
+			$sale_price = (float) $product->get_price();
+			$saving_price = $regular_price - $sale_price;
+
+			$product_quantity = $item->get_quantity();
+			$orderTotalDiscount += (string)((int)$saving_price * (int)$product_quantity);
+
+			$product_name = $item->get_name();
+			$product_total_price = $item['subtotal'];
+			$product_unit_price = (string)((int)$product_total_price / (int)$product_quantity);
+
+			if( $product->is_on_sale() ) {
+					$old_price = $product->get_regular_price();
+					}
+				else{
+				$old_price = '';
+				}
+
+			$OrderSummaryDescription[] = [
+					'ITEM_NAME' => TrimString(RemoveBlackListCharacters($product_name),100),
+					'QUANTITY' => intval($product_quantity),
+					'UNIT_PRICE' => $product_unit_price,
+					'OLD_PRICE' => $old_price,
+					'CATEGORY' => TrimString(RemoveBlackListCharacters($parent_category),100),
+					'SUB_CATEGORY' => TrimString(RemoveBlackListCharacters($child_category),100)
+					];
+		}
+
+		$custom_data['ORDER']['OrderSummaryDescription'] = $OrderSummaryDescription;
+			//-----------------------------AES encryption-------------------------------//
+				//convert custom_data into json so that it can be encrypted
+				$json_custom_data=json_encode($custom_data);
+				//method for encryption
+				define('AES_256_CBC', 'aes-256-cbc');
+				// Generate a 256-bit AES encryption key
+				$secret_key = bin2hex(openssl_random_pseudo_bytes(16));
+				//error_log("secret key..".$secret_key);
+				// Generate an initialization vector
+				$ivlength = openssl_cipher_iv_length(AES_256_CBC);
+				//error_log("iv length...".$ivlength);
+				$iv = bin2hex(openssl_random_pseudo_bytes($ivlength / 2));
+				//error_log("iv..".$iv);
+				$sk_iv=$secret_key."||".$iv;
+				//error_log("skiv..".$sk_iv);
+				//using function to encrypt object
+				$encrypted_obj=encrypt_data_aes($json_custom_data,$secret_key,$iv);
+				error_log("encrypted obj...".$encrypted_obj);
+			//-------------------------end of encryption--------------------------------//
+				$main_data = array (
+				'Data1' => $USER_ID,//plain text
+				'Data2' => encryptData($PASSWORD,$enc_key),//password RSA protected
+				'Data3' => encryptData($sk_iv,$enc_key),//secret key and iv RSA protected
+				'Data4' => $encrypted_obj //custom_data object AES protected,
+	);
+
+	error_log('::::::::::::::::getRequestObject ENDED::::::::ORDERID:::::.'.$order_id.'.:::::'.json_encode($main_data,JSON_PRETTY_PRINT));
+	error_log('::::::::::::::::Billing First Name::::::::::::::::::'.$bill_to_forename.'::::ORDERID:::::.'.$order_id);
+	error_log('::::::::::::::::Billing Last Name::::::::::::::::::'.$BillToSurName.'::::ORDERID:::::.'.$order_id);
+
+				return $main_data;
+			}
+			catch (Exception $e)
+				{
+						error_log("::::ORDERID:::::.'.$order_id:::Web Exception Raised...".$e->getMessage().':::Error code: ' . $e->getCode().':::Error Line:' . $e->getLine());
+				}
+		}
  	}
+
 
 	function callAPI($method, $url, $data,$order_id)
 	{
@@ -1508,13 +2019,9 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 			 }
 
 			 if (isset($error_msg)) {
-				 throw new Exception($error_msg);
+				 error_log('::::::::::Web Exception Raised:::::'.$error_msg.':::ORDERID::::'.$order_id);
 			 }
-		 // if(!$result)
-		 // {
-		 // 	error_log("Internet Connection Failure");
-		 // 	return false;
-		 // }
+
 		 curl_close($curl);
 		 error_log('::::::::::::::::closing CURL connection::::::::ORDERID::::'.$order_id);
 
@@ -1535,7 +2042,7 @@ if($ShipToForeName == '' && $ShipToSurName == '' &&  $ShipToAddressLine1 == '' &
 
 	function encodeString($plainData)
 	{
-		$plainData=utf8_encode($plainData ?? '');
+		$plainData=utf8_encode($plainData);
 		return base64_encode($plainData);
 	}
 
@@ -1641,8 +2148,8 @@ function HBLPAYPGW_update_token_db($user_id,$order_id,$token,$mask){
 			"last_trans_date" => date( "Y-m-d"),
 			"updated_at" => date( "Y-m-d h:i:s", time() ),
 			"token_expiry" => $datefinal,
-			"token" =>$encrypted_token,
-			"email" =>$order->get_billing_email(),
+			"token" => $encrypted_token,
+			"email" => $order->get_billing_email(),
 			"is_enabled" => '1',
 		),
 		array("user_id" => $user_id,"mask" => $mask,'is_deleted' => '0')
@@ -1687,7 +2194,51 @@ return true;
 				return $posts;
 				}
 		}
+		//-----------------function to encrypt data using AES-256-CBC------------------------------//
+		function encrypt_data_aes($data,$secret_key,$iv){
 
+				// Encrypt $data using aes-256-cbc cipher with the given encryption key and
+				// our initialization vector. The 0 gives us the default options, but can
+				// be changed to OPENSSL_RAW_DATA or OPENSSL_ZERO_PADDING
+				$encrypted_aes = openssl_encrypt($data, AES_256_CBC, $secret_key, 0, $iv);
+				return $encrypted_aes;
+				}
+		//--------------------end of function ---------------------------------------//
+		function wc_order_add_discount( $order_id,$discounted_amount,$campaign_id) {
+					$order = wc_get_order($order_id);
+					$total = $order->get_total();
+					error_log("discounted amount...".$discounted_amount);
+					error_log("total...".$order->get_total());
+					error_log("discounted_totaltotal...".$order->get_discount_total());
+					//$discount = (float) str_replace( ' ', '', $amount );
+					$discount = $total - $discounted_amount;
+					error_log("discount...".$discount);
+			if($discounted_amount != null && $discounted_amount > 0){
+					global $wpdb;
+					$wpdb->update("wp_postmeta", array(
+					"meta_value" => $discounted_amount
+				),
+				array("post_id" => $order_id ,"meta_key" => '_order_total')
+			 );
+		 }
+
+	if($discounted_amount):
+		 $wpdb->update("wp_postmeta", array(
+		 "meta_value" => $discounted_amount
+	 ),
+	 array("post_id" => $order_id ,"meta_key" => 'discount')
+	);
+	endif;
+
+	if($campaign_id):
+		 $wpdb->update("wp_postmeta", array(
+		 "meta_value" => $campaign_id
+	 ),
+	 array("post_id" => $order_id ,"meta_key" => 'campaign_id')
+	);
+	endif;
+				return true;
+		}
 
 }
 

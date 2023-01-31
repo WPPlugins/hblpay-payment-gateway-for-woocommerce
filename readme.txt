@@ -1,10 +1,13 @@
 
 == HBLPAY Payment Gateway for WooCommerce ==
 Tags: wordpress, payment plugin
-Requires at least: 5.8.0
+Version: 3.2.0
+Requires at least: 5.6
 Tested up to: 6.1.1
+WC requires at least: 5.9
+WC tested up to: 7.0.0
 Stable tag: 2.0.1
-Requires PHP: 7.4.0
+Requires PHP: 8.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,3 +136,7 @@ A: Merchant onboarding is a simple process as define below.
 A: Yes, HBL provide free of cost plugins for renowned ecommerce platforms Magneto & WOO Commerce for the quickest integration on merchant website/Mobile apps. 
 Moreover, there are multiple third party plugins available online which can be also used for HBL Ecommerce Checkout solution integration. However, that is completely a merchant’s choice what plugin to use.
 
+== Release Notes ==
+• Version V2 of HBLPay payment gateway includes mainly Bin discounting feature.
+• New Encryption mechanism is implemented that is AES.
+• Having Configuration for both versions V1 & V2
