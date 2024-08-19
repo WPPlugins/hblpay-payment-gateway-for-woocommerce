@@ -1,51 +1,61 @@
 
 == HBLPAY Payment Gateway for WooCommerce ==
-Tags: wordpress, payment plugin
-Version: 3.2.0
-Requires at least: 5.6
-Tested up to: 6.1.1
-WC requires at least: 5.9
-WC tested up to: 7.0.0
-Stable tag: 2.0.1
-Requires PHP: 8.1.1
+Tags: payment plugin, hblpay
+Version: 4.0.0
+Requires at least: 5.8.0
+Tested up to: 6.6
+WC requires at least: 6.9.4
+WC tested up to: 9.1.2
+Stable tag: 4.0.0
+Requires PHP: 7.4.1
+Stable Tag: 4.0.0
+Short Description: Pay through HBL payment gateway and do whatever you want
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 == Description ==
+
 HBLPay Payment Gateway is simple checkout platform that enables ecommerce merchants to accept online payments from its VISA, Master and Union Pay credit/debit cards customers. Besides this it also enables account based and wallet payments from HBL and Other Partner Bank accounts.
 
 == Features & Benefits==
-•	One window digital payments solution
-•	Seamless addition of new payment methods
-•	platforms Provides free of cost plugins for renowned ecommerce.
-•	Supports card tokenization for repeat customer’s transactions
-•	Supports transactions in following currencies:
-1.	PKR
-2.	USD
-3.	CAD
-4.	GBP
-5.	AED
-6.	Euro
+
+• One window digital payment solution
+• Seamless addition of new payment methods
+• platforms Provides free of cost plugins for renowned ecommerce.
+• Supports card tokenization for repeat customer’s transactions
+• Supports transactions in following currencies:
+1. PKR
+2. USD
+3. CAD
+4. GBP
+5. AED
+6. Euro
+
 
 == Account & Pricing ==
-This plugin is free-of-cost. However, HBL charges merchants for the Payment Gateway services separately. 
+
+This plugin is free-of-cost. However, HBL charges merchants for the Payment Gateway services separately.
 To sign up with HBL Payment Gateway services, please contact our representative on hbl.ipg@hbl.com or visit HBL official website for more information https://www.hbl.com.
 
-== Product Features ==
+== Why Choose HBLPAY? ==
 
-•	3D Secure and PCI DSS compliant – Protects the merchant from financial liability shift in case of card misuse. The PCI DSS compliance relieves the organization from card based data security issues as this is taken care by CyberSource. OTP is required to process all types of transactions.
-•	Multicurrency support – Merchant accepts the payments in multiple currencies (PKR, USD, EURO, GBP and AED)
-•	Recurring transactions – Cardholder allows the merchant to collect payments for goods/services on a prearranged schedule (Daily/Weekly/Monthly). It supports subscription and installments payments.
-•	Fraud Management Module – Decision Manager has been an excellent fraud prevention tool being used worldwide including large organization like Emirates airline etc. It detects frauds patterns with the help of 260+ variables including IP, BIN, velocity, address and advance features like Device finger printing. 
-•	Merchant Portal –  Comprehensive portal gives access to transaction history, reports, refunds and search options thus minimizing dependency on external organization. 
-•	Custom and Auto Reports – Merchant can easily create unlimited customize reports to fulfill their business needs by using up to 300+ available data fields. Subscribe recurring (Daily/Weekly/Monthly) reports and one-time subscription option also available.
-•	Branding – You can brand the payment page with your logo, header, footer, text style, colors etc. to give customer same website experience.
-•	Card on File/Tokenization –  Securely store card credentials on App/ Website to avoid re-entering the cardholder credentials. It improves customer experience and give better visibility of customer’s behavior.
-•	Payment Method – Seamless addition of new payment methods (Credit, Debit, E-Wallets, Card-less Transactions or Account Debits).
-•	Plugins – Provides pre developed Apps for common platforms Magneto & WOO Commerce. It will help merchants to integrate merchant website/Mobile app in few hours. Code snippets for PHP and .Net are available to enable quick integration.
-•	Merchant Discount Rate (MDR) – Business friendly Merchant Discount rate is available for merchant to avail the services.
-•	APIs – Options to integrate either via API’s or by redirecting to HBLPay gateway to process transactions. 
-•	Refunds/Reversal Functionality – APIS’s and Portals are available to initiate refunds and reversals from merchants to customer accounts.
+• 3D Secure and PCI DSS compliant – Protects the merchant from financial liability shift in case of card misuse. The PCI DSS compliance relieves the organization from card-based data security issues as this is taken care by CyberSource. OTP is required to process all types of transactions.
+• Multicurrency support – Merchant accepts the payments in multiple currencies (PKR, USD, EURO, GBP and AED)
+• Recurring transactions – Cardholder allows the merchant to collect payments for goods/services on a prearranged schedule (Daily/Weekly/Monthly). It supports subscription and installments payments.
+• Fraud Management Module – Decision Manager has been an excellent fraud prevention tool being used worldwide including large organization like Emirate’s airline etc. It detects frauds patterns with the help of 260+ variables including IP, BIN, velocity, address and advance features like Device finger printing.
+• Merchant Portal – Comprehensive portal gives access to transaction history, reports, refunds and search options thus minimizing dependency on external organization.
+• Custom and Auto Reports – Merchant can easily create unlimited customize reports to fulfill their business needs by using up to 300+ available data fields. Subscribe recurring (Daily/Weekly/Monthly) reports and one-time subscription option also available.
+• Branding – You can brand the payment page with your logo, header, footer, text style, colors etc. to give customer same website experience.
+• Payment Method – Seamless addition of new payment methods (Credit, Debit, E-Wallets, Card-less Transactions or Account Debits).
+• Plugins – Provides pre developed Apps for common platforms Magneto & WOO Commerce. It will help merchants to integrate merchant website/Mobile app in few hours. Code snippets for PHP and .Net are available to enable quick integration.
+• Merchant Discount Rate (MDR) – Business friendly Merchant Discount rate is available for merchant to avail the services.
+• APIs – Options to integrate either via API’s or by redirecting to HBLPay gateway to process transactions.
+• Refunds/Reversal Functionality – APIS’s and Portals are available to initiate refunds and reversals from merchants to customer accounts.
+
+== What’s new in Version 4.0.0? ==
+
+V4.0.0 is all in one! A complete package! Payment made easier with many features like Bin discounting and can accommodate all merchant's need.
+Compatible with latest WooCommerce features like HPOS and Checkout Blocks and at the same time it is backward compatible with versions not using this feature.
 
 == FAQs ==
 
@@ -136,7 +146,3 @@ A: Merchant onboarding is a simple process as define below.
 A: Yes, HBL provide free of cost plugins for renowned ecommerce platforms Magneto & WOO Commerce for the quickest integration on merchant website/Mobile apps. 
 Moreover, there are multiple third party plugins available online which can be also used for HBL Ecommerce Checkout solution integration. However, that is completely a merchant’s choice what plugin to use.
 
-== Release Notes ==
-• Version V2 of HBLPay payment gateway includes mainly Bin discounting feature.
-• New Encryption mechanism is implemented that is AES.
-• Having Configuration for both versions V1 & V2
