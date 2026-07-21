@@ -611,8 +611,8 @@ endif;
 			}
 			else
 			{
-					$api_url = 'https://testpaymentapi.hbl.com/HBLPay/api/Checkout/V2';
-					$page_url = 'https://testpaymentapi.hbl.com/HBLPay/Site/index.html#/checkout?data=';
+					$api_url = 'https://testpaymentapi.hbl.com/HostedCheckoutUAT/api/Checkout/V2';
+					$page_url = 'https://testpaymentapi.hbl.com/HostedCheckoutUAT/Site/index.html#/checkout?data=';
 			}
 			error_log('::::::::::::::::Before Api call::::::::::ORDERID::::::::'.$order_id);
 			try{
@@ -1090,7 +1090,7 @@ endif;
 		 curl_setopt($curl, CURLOPT_HTTPHEADER, array('Content-Type: application/json'));
 		 curl_setopt($curl, CURLOPT_RETURNTRANSFER, 1);
 		 curl_setopt($curl, CURLOPT_HTTPAUTH, CURLAUTH_BASIC);
-		 curl_setopt($curl, CURLOPT_FAILONERROR, true);
+		//curl_setopt($curl, CURLOPT_FAILONERROR, true);
 		 //PROTOCOL_ERROR
 		 curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
 		 error_log('URL : '.$url);
@@ -1108,15 +1108,19 @@ endif;
 		 }
 
 		 $result = curl_exec($curl);
-		 if (curl_errno($curl)) {
 
-			 $error_msg = curl_error($curl);
+$httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
 
-			 }
+error_log('HTTP CODE : '.$httpCode);
+error_log('API RESPONSE : '.$result);
 
-			 if (isset($error_msg)) {
-				 error_log('::::::::::Web Exception Raised:::::'.$error_msg.':::ORDERID::::'.$order_id);
-			 }
+if (curl_errno($curl)) {
+
+    $error_msg = curl_error($curl);
+
+    error_log('CURL ERROR : '.$error_msg);
+
+}
 
 		 curl_close($curl);
 		 error_log('::::::::::::::::closing CURL connection::::::::ORDERID::::'.$order_id);
