@@ -5,7 +5,7 @@
 * Description: Collect payment from multiple payment gateway on your store.
 * Author: HBL
 * Author URI: https://hbl.com
-* Version: 6.0.2
+* Version: 6.0.3
 * Requires at least: 5.8.0
 * Requires PHP: 7.4.1
 * Tested up to: 6.9
@@ -191,21 +191,7 @@ try{
 	}
 }
 
-//content for cancelled order_page
-// function HBLPAYPGW_content_for_cancelled_order( $content ) {
-	// $encodedStr = sanitize_text_field( wp_unslash(parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY) ));
-		// $str_params = strpos($encodedStr ?? '', 'cusdata=');
-	// //echo $str_params;
-	// if($str_params === 0)
-	// {
-		// error_log(':::HBLPAYPGW_content_for_cancelled_order:::::: '.$encodedStr );
-		// $encodedStr = str_replace("cusdata=", "", $encodedStr);
-		// $items = decodeString($encodedStr);
-		// parse_str($items, $paramArray);
-		// return $paramArray['RESPONSE_MESSAGE'] .' Your Order number is '.$paramArray['ORDER_REF_NUMBER'].'.'.'<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
-// }
-		// return $content;
-// }
+
 
 function HBLPAYPGW_content_for_cancelled_order( $content ) {
     $query_str = parse_url( $_SERVER['REQUEST_URI'], PHP_URL_QUERY );
@@ -281,58 +267,41 @@ function HBLPAYPGW_thank_you_title( $old_title ) {
     return 'Order received';
 }
 
-
-
-// function HBLPAYPGW_thank_you_title($old_title)
-// {
-	// $encodedStr = sanitize_text_field( wp_unslash(parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY)));
-	// $str_params = strpos($encodedStr, 'cusdata=');
-	// if($str_params === 0)
-	// {
-		// $encodedStr = str_replace("cusdata=", "", $encodedStr);
-		// $items = decodeString($encodedStr);
-		// parse_str($items, $paramArray);
-		// if($paramArray['RESPONSE_CODE'] == '')
-		// {
-			// return 'Order cancelled';
-		// }
-		// else
-		// {
-			// return 'Order received';
-		// }
-	// }
-	// else
-	// {
-		// return 'Order received';
-	// }
-// }
-
 add_filter( 'woocommerce_thankyou_order_received_text', 'HBLPAYPGW_thank_you_title_modify', 20, 2 );
 
 
 function HBLPAYPGW_thank_you_title_modify()
 {
 	$encodedStr = parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY);
-	if(strpos($encodedStr, 'cusdata=')){
+		if(strpos($encodedStr, 'cusdata=') !== false){
 		$str_params = strpos($encodedStr, 'cusdata=');
 		$encodedStr = str_replace("cusdata=", "", $encodedStr);
 		$items = decodeString($encodedStr);
 		parse_str($items, $paramArray);
+		$response_message = isset($paramArray['RESPONSE_MESSAGE'])
+    ? esc_html($paramArray['RESPONSE_MESSAGE'])
+    : '';
+
+$order_ref = isset($paramArray['ORDER_REF_NUMBER'])
+    ? esc_html($paramArray['ORDER_REF_NUMBER'])
+    : '';
+
+$home_url = esc_url(home_url());
 	if($str_params === 0)
 	{
-		if($paramArray['RESPONSE_CODE'] === '')
+		if ( empty($paramArray['RESPONSE_CODE']) )
 		{
-			return $paramArray['RESPONSE_MESSAGE'] . '<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
+			return $response_message . '<form action="'.$home_url.'"><input type="submit" value="Return To Home" /></form>';
 		}
 		else
 		{
 			//when payment is successfull order received page message***
-			return $paramArray['RESPONSE_MESSAGE'] . 'Your order number is ' .$paramArray['ORDER_REF_NUMBER'] . '<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
+			return $response_message . ' Your order number is ' . $order_ref . '<form action="'.$home_url.'"><input type="submit" value="Return To Home" /></form>';
 		}
 }
 	else
 	{
-			return 'Thank you. Your order has been received.' . 'Your order number is ' .$paramArray['ORDER_REF_NUMBER'] . '<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
+			return 'Thank you. Your order has been received. Your order number is ' . $order_ref . '<form action="'.$home_url.'"><input type="submit" value="Return To Home" /></form>';
 }
 }
 else{
