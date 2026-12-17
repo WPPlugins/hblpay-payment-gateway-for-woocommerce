@@ -1,12 +1,12 @@
 
 == HBLPAY Payment Gateway for WooCommerce ==
 Tags: payment plugin, hblpay
-Version: 6.0.3
+Version: 6.0.4
 Requires at least: 5.8.0
 Tested up to: 6.9
 WC requires at least: 6.9.4
 WC tested up to: 10.4.3
-Stable tag: 6.0.3
+Stable tag: 6.0.4
 Requires PHP: 7.4.1
 Tested upto PHP : 8.2
 Short Description: Pay through HBL payment gateway and do whatever you want
@@ -54,7 +54,7 @@ To sign up with HBL Payment Gateway services, please contact our representative 
 
 == What’s new in Version 6.0.3? ==
 
-V6.0.3 is all in one! A complete package! Payment made easier with many features like Bin discounting and can accommodate all merchant's need.
+V6.0.4 is all in one! A complete package! Payment made easier with many features like Bin discounting and can accommodate all merchant's need.
 Compatible with latest WooCommerce features like HPOS and Checkout Blocks and at the same time it is backward compatible with versions not using this feature.
 
 == FAQs ==

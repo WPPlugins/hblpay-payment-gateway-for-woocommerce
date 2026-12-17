@@ -5,12 +5,12 @@
 * Description: Collect payment from multiple payment gateway on your store.
 * Author: HBL
 * Author URI: https://hbl.com
-* Version: 6.0.3
+* Version: 5.0.0
 * Requires at least: 5.8.0
 * Requires PHP: 7.4.1
-* Tested up to: 6.9
+* Tested up to: 6.8.1
 * WC requires at least: 6.9.4
-* WC tested up to:  10.4.3
+* WC tested up to:  9.9.3
 * License: GPL v2 or later
 * License URI: https://www.gnu.org/licenses/gpl-2.0.html
 */
@@ -24,11 +24,11 @@ define( 'WC_HBLPAY_MIN_WC_VER', '6.9.4' );
 //--------function declared here and called in main init class----------------//
 function woocommerce_hblpay_missing_wc_notice() {
 	/* translators: 1. URL link. */
-	echo esc_html(wp_kses('<div class="error"><p><strong>' . sprintf( esc_html__( 'HBLPAY requires WooCommerce to be installed and active. You can download %s here.', 'hblpay-payment-gateway-for-woocommerce' ), '<a href="https://woocommerce.com/" target="_blank">WooCommerce</a>' ) . '</strong></p></div>'));
+	echo '<div class="error"><p><strong>' . sprintf( esc_html__( 'HBLPAY requires WooCommerce to be installed and active. You can download %s here.', 'hblpay-payment-gateway-for-woocommerce' ), '<a href="https://woocommerce.com/" target="_blank">WooCommerce</a>' ) . '</strong></p></div>';
 }
 function woocommerce_hblpay_wc_not_supported() {
 	/* translators: $1. Minimum WooCommerce version. $2. Current WooCommerce version. */
-	echo esc_html(wp_kses('<div class="error"><p><strong>' . sprintf( esc_html__( 'HBLPAY requires WooCommerce %1$s or greater to be installed and active. WooCommerce %2$s is no longer supported.', 'hblpay-payment-gateway-for-woocommerce' ), WC_HBLPAY_MIN_WC_VER, WC_VERSION ) . '</strong></p></div>'));
+	echo '<div class="error"><p><strong>' . sprintf( esc_html__( 'HBLPAY requires WooCommerce %1$s or greater to be installed and active. WooCommerce %2$s is no longer supported.', 'hblpay-payment-gateway-for-woocommerce' ), WC_HBLPAY_MIN_WC_VER, WC_VERSION ) . '</strong></p></div>';
 }
 //---------------**end**---------------------------------------//
 						////******************************** HPOS COMPATIBILITY DECLARATION *********************************/////
@@ -110,6 +110,12 @@ register_deactivation_hook( __FILE__, 'HBLPAYPGW_delete_page_cancel_order' );
 
 function hblpay_response_result()
 {
+	error_log('URI=' . $_SERVER['REQUEST_URI']);
+error_log('RAW=' . file_get_contents('php://input'));
+    error_log('CALLBACK HIT');
+    error_log('GET=' . json_encode($_GET));
+    error_log('POST=' . json_encode($_POST));
+    error_log('REQUEST=' . json_encode($_REQUEST));
 try{
 
 	if(isset($_GET['data']))
@@ -144,7 +150,7 @@ try{
 		if($orstat != 'pending')
 		{
 			$paramArray['RESPONSE_MESSAGE'] = 'You are not authorized to process this order';
-			$redirection_url = '/checkout/order-cancelled?cusdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
+			$redirection_url = '/checkout/order-cancelled?bbdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
 			wp_safe_redirect( home_url() . $redirection_url, 301 );
 			exit;
 		}
@@ -160,7 +166,7 @@ try{
 								error_log('::::::::::::::::Added Bin Discounts::::::::::::::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
 							}
 					  }
-            $redirection_url = '/checkout/order-received?cusdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
+            $redirection_url = '/checkout/order-received?bbdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
         }
 ///********************CANCELLED RESPONSE*****************/////////////////////////
 		else if ($paramArray['RESPONSE_CODE'] == '' || $paramArray['RESPONSE_CODE'] == '112')
@@ -170,14 +176,14 @@ try{
 				HBLPAYPGW_mark_order_cancelled($paramArray['ORDER_REF_NUMBER'], 'Order is Cancelled');
 				error_log('::::::::::::::::UPDATING ORDER STATUS TO CANCELLED:::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
 			}
-			$redirection_url = '/checkout/order-cancelled?cusdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
+			$redirection_url = '/checkout/order-cancelled?bbdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE']);
 		}
 ///********FOR REST OF RESPONSES**************************************////////////////////////////////////
         else
         {
             HBLPAYPGW_mark_order_failed($paramArray['ORDER_REF_NUMBER'], $paramArray['RESPONSE_MESSAGE']);
 						error_log('::::::::::::::::UPDATING ORDER STATUS TO FAILED:::::::ORDERID:::::'.$paramArray['ORDER_REF_NUMBER']);
-            $redirection_url ='/order-cancelled?cusdata='.encodeString(esc_html(wp_kses('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE'] )));
+            $redirection_url ='/order-cancelled?bbdata='.encodeString('RESPONSE_MESSAGE='.$paramArray['RESPONSE_MESSAGE'] . '&ORDER_REF_NUMBER='. $paramArray['ORDER_REF_NUMBER'] .'&RESPONSE_CODE='.$paramArray['RESPONSE_CODE'] );
         }
 		 $decrypted_string = $url_params;
 		 wp_safe_redirect( home_url() . $redirection_url, 301 );
@@ -191,117 +197,71 @@ try{
 	}
 }
 
-
-
+//content for cancelled order_page
 function HBLPAYPGW_content_for_cancelled_order( $content ) {
-    $query_str = parse_url( $_SERVER['REQUEST_URI'], PHP_URL_QUERY );
-    if ( empty( $query_str ) ) {
-        return $content;
-    }
-
-    $query_str = sanitize_text_field( wp_unslash( $query_str ) );
-
-    if ( strpos( $query_str, 'cusdata=' ) !== 0 ) {
-        return $content;
-    }
-
-    error_log( ':::HBLPAYPGW_content_for_cancelled_order:::::: ' . $query_str );
-    $encodedStr = str_replace( 'cusdata=', '', $query_str );
-
-    $items = base64_decode( $encodedStr, true );
-    if ( $items === false ) {
-        return $content;
-    }
-
-    $paramArray = [];
-    parse_str( $items, $paramArray );
-
-    $message   = isset( $paramArray['RESPONSE_MESSAGE'] ) ? sanitize_text_field( $paramArray['RESPONSE_MESSAGE'] ) : '';
-    $order_ref = isset( $paramArray['ORDER_REF_NUMBER'] ) ? sanitize_text_field( $paramArray['ORDER_REF_NUMBER'] ) : '';
-
-    if ( empty( $message ) || empty( $order_ref ) ) {
-        return $content;
-    }
-
-    $safe_message   = esc_html( $message );
-    $safe_order_ref = esc_html( $order_ref );
-    $home_url       = esc_url( home_url() );
-
-    return $safe_message . ' Your Order number is ' . $safe_order_ref .
-        '<form action="' . $home_url . '"><input type="submit" value="Return To Home" /></form>';
+	$encodedStr = parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY);
+		$str_params = strpos($encodedStr ?? '', 'bbdata=');
+	//echo $str_params;
+	if($str_params === 0)
+	{
+		$encodedStr = str_replace("bbdata=", "", $encodedStr);
+		$items = decodeString($encodedStr);
+		parse_str($items, $paramArray);
+		return $paramArray['RESPONSE_MESSAGE'] .' Your Order number is '.$paramArray['ORDER_REF_NUMBER'].'.'.'<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
 }
-
+		return $content;
+}
 add_filter( 'the_content', 'HBLPAYPGW_content_for_cancelled_order' );
 
 add_filter( 'woocommerce_endpoint_order-received_title', 'HBLPAYPGW_thank_you_title' );
-function HBLPAYPGW_thank_you_title( $old_title ) {
-    $query_str = parse_url( $_SERVER['REQUEST_URI'], PHP_URL_QUERY );
-    if ( empty( $query_str ) ) {
-        return 'Order received';
-    }
-
-    $query_str = sanitize_text_field( wp_unslash( $query_str ) );
-
-    if ( strpos( $query_str, 'cusdata=' ) !== 0 ) {
-        return 'Order received';
-    }
-
-    $encodedStr = str_replace( 'cusdata=', '', $query_str );
-    $items = base64_decode( $encodedStr, true );
-    if ( $items === false ) {
-        return 'Order received';
-    }
-
-    $paramArray = [];
-    parse_str( $items, $paramArray );
-
-    $response_code = '';
-    if ( isset( $paramArray['RESPONSE_CODE'] ) ) {
-        $response_code = sanitize_text_field( $paramArray['RESPONSE_CODE'] );
-    }
-
-    if ( $response_code === '' ) {
-        return 'Order cancelled';
-    }
-
-    return 'Order received';
+function HBLPAYPGW_thank_you_title($old_title)
+{
+	$encodedStr = parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY);
+	$str_params = strpos($encodedStr, 'bbdata=');
+	if($str_params === 0)
+	{
+		$encodedStr = str_replace("bbdata=", "", $encodedStr);
+		$items = decodeString($encodedStr);
+		parse_str($items, $paramArray);
+		if($paramArray['RESPONSE_CODE'] == '')
+		{
+			return 'Order cancelled';
+		}
+		else
+		{
+			return 'Order received';
+		}
+	}
+	else
+	{
+		return 'Order received';
+	}
 }
 
 add_filter( 'woocommerce_thankyou_order_received_text', 'HBLPAYPGW_thank_you_title_modify', 20, 2 );
-
-
 function HBLPAYPGW_thank_you_title_modify()
 {
 	$encodedStr = parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY);
-		if(strpos($encodedStr, 'cusdata=') !== false){
-		$str_params = strpos($encodedStr, 'cusdata=');
-		$encodedStr = str_replace("cusdata=", "", $encodedStr);
+	if(strpos($encodedStr, 'bbdata=')){
+		$str_params = strpos($encodedStr, 'bbdata=');
+		$encodedStr = str_replace("bbdata=", "", $encodedStr);
 		$items = decodeString($encodedStr);
 		parse_str($items, $paramArray);
-		$response_message = isset($paramArray['RESPONSE_MESSAGE'])
-    ? esc_html($paramArray['RESPONSE_MESSAGE'])
-    : '';
-
-$order_ref = isset($paramArray['ORDER_REF_NUMBER'])
-    ? esc_html($paramArray['ORDER_REF_NUMBER'])
-    : '';
-
-$home_url = esc_url(home_url());
 	if($str_params === 0)
 	{
-		if ( empty($paramArray['RESPONSE_CODE']) )
+		if($paramArray['RESPONSE_CODE'] === '')
 		{
-			return $response_message . '<form action="'.$home_url.'"><input type="submit" value="Return To Home" /></form>';
+			return $paramArray['RESPONSE_MESSAGE'] . '<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
 		}
 		else
 		{
 			//when payment is successfull order received page message***
-			return $response_message . ' Your order number is ' . $order_ref . '<form action="'.$home_url.'"><input type="submit" value="Return To Home" /></form>';
+			return $paramArray['RESPONSE_MESSAGE'] . 'Your order number is ' .$paramArray['ORDER_REF_NUMBER'] . '<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
 		}
 }
 	else
 	{
-			return 'Thank you. Your order has been received. Your order number is ' . $order_ref . '<form action="'.$home_url.'"><input type="submit" value="Return To Home" /></form>';
+			return 'Thank you. Your order has been received.' . 'Your order number is ' .$paramArray['ORDER_REF_NUMBER'] . '<form action="'.home_url().'"><input type="submit" value="Return To Home" /></form>';
 }
 }
 else{
@@ -392,7 +352,7 @@ if($bin_discount):
 				<td width="1%"></td>
 				<td class="total">
 					<span class="woocommerce-Price-amount amount"><bdi><span class="woocommerce-Price-currencySymbol"></span>
-						<?php echo esc_html(wp_kses(wc_price($bin_discount))); ?></bdi></span>
+						<?php echo wc_price($bin_discount); ?></bdi></span>
 					</td>
 			<?php
 				endif;
@@ -416,7 +376,7 @@ function wc_show_campaignid_admin( $order_id ){
 	 if($campaign_id):?>
 		 <div class="address">
 	 			<strong>Campaign ID</strong>
-				<?php echo esc_html(wp_kses($campaign_id)); ?>
+				<?php echo $campaign_id; ?>
 			</p>
 		</div>
 		<?php
@@ -441,7 +401,7 @@ endif;
 	?>
 	<tr>
 			<th scope="row">Bin Discount:</th>
-			<td><?php echo esc_html(wp_kses(wc_price($discount))); ?></td>
+			<td><?php echo wc_price($discount); ?></td>
 		</tr>
 			<?php
 			endif;
@@ -553,7 +513,7 @@ endif;
 			 public function payment_fields(){
 				 $this->init_settings();
 					if( $this->description ){
-					 echo esc_html(wp_kses_post( wpautop( wptexturize( $this->description ) ) ));
+					 echo wp_kses_post( wpautop( wptexturize( $this->description ) ) );
 				 }
 				}
 
@@ -581,7 +541,7 @@ endif;
 			else
 			{
 					$api_url = 'https://testpaymentapi.hbl.com/HostedCheckoutUAT/api/Checkout/V2';
-					$page_url = 'https://testpaymentapi.hbl.com/HostedCheckoutUAT/Site/index.html#/checkout?data=';
+	$page_url = 'https://testpaymentapi.hbl.com/HostedCheckoutUAT/Site/index.html#/checkout?data=';
 			}
 			error_log('::::::::::::::::Before Api call::::::::::ORDERID::::::::'.$order_id);
 			try{
@@ -1059,7 +1019,7 @@ endif;
 		 curl_setopt($curl, CURLOPT_HTTPHEADER, array('Content-Type: application/json'));
 		 curl_setopt($curl, CURLOPT_RETURNTRANSFER, 1);
 		 curl_setopt($curl, CURLOPT_HTTPAUTH, CURLAUTH_BASIC);
-		//curl_setopt($curl, CURLOPT_FAILONERROR, true);
+		 curl_setopt($curl, CURLOPT_FAILONERROR, true);
 		 //PROTOCOL_ERROR
 		 curl_setopt($curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
 		 error_log('URL : '.$url);
@@ -1077,19 +1037,15 @@ endif;
 		 }
 
 		 $result = curl_exec($curl);
+		 if (curl_errno($curl)) {
 
-$httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+			 $error_msg = curl_error($curl);
 
-error_log('HTTP CODE : '.$httpCode);
-error_log('API RESPONSE : '.$result);
+			 }
 
-if (curl_errno($curl)) {
-
-    $error_msg = curl_error($curl);
-
-    error_log('CURL ERROR : '.$error_msg);
-
-}
+			 if (isset($error_msg)) {
+				 error_log('::::::::::Web Exception Raised:::::'.$error_msg.':::ORDERID::::'.$order_id);
+			 }
 
 		 curl_close($curl);
 		 error_log('::::::::::::::::closing CURL connection::::::::ORDERID::::'.$order_id);
