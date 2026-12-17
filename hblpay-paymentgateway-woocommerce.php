@@ -5,7 +5,7 @@
 * Description: Collect payment from multiple payment gateway on your store.
 * Author: HBL
 * Author URI: https://hbl.com
-* Version: 5.0.0
+* Version: 6.0.4
 * Requires at least: 5.8.0
 * Requires PHP: 7.4.1
 * Tested up to: 6.8.1
